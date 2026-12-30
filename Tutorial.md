@@ -7,7 +7,7 @@ Stand: 30.12.2026
 - Die **neueste dauerhafte (Perpetual-)Ausgabe** von Microsoft Office ist **Office LTSC 2024** (Professional Plus, Standard, Embedded) bzw. für Privatkunden **Office Home 2024** / **Office Home & Business 2024** (Retail). Ein „Office 2026“, „Office 2026 Professional“ oder „Office LTSC 2026“ gibt es auf Microsofts offiziellen Seiten (Stand 30.12.2026) **nicht**.
 - Was oft als „Version 26“ auftaucht, ist **Microsoft 365 Apps, Current Channel, Version 2612** (Build 20729.20116, 24.12.2026). Das ist die **Abo-Version**; die Nummer 2612 bedeutet Jahr 2026 / Monat 12. Sie braucht ein aktives Microsoft-365-Abo und ist nicht dauerhaft kostenlos.
 - **LTSC** heißt *Long Term Servicing Channel*: eine Ausgabe für Organisationen mit festem Funktionsumfang, ohne neue Features nach dem Release, mit Sicherheitsupdates über fünf Jahre, Volumenlizenzierung und Aktivierung über KMS oder MAK.
-- **Es gibt keinen legalen Weg, Word, Excel und PowerPoint auf dem Desktop dauerhaft kostenlos und ohne Ablaufdatum zu betreiben** – weder mit LTSC 2024 noch mit Microsoft 365 Apps 2612. Ohne gültige Lizenz läuft Office LTSC 2024 nur **30 Tage** (Grace Period) und danach im eingeschränkten Funktionsumfang (Dokumente nur lesen). Das bestätigt auch deine `office.pdf`.
+- **Es gibt keinen legalen Weg, Word, Excel und PowerPoint auf dem Desktop dauerhaft kostenlos und ohne Ablaufdatum zu betreiben** – weder mit LTSC 2024 noch mit Microsoft 365 Apps 2612. Ohne gültige Lizenz läuft Office LTSC 2024 nur **30 Tage** (Grace Period) und danach im eingeschränkten Funktionsumfang (Dokumente nur lesen). Das bestätigt auch deine Recherche (`office-pdf.md`).
 - Dieses Paket installiert **Office LTSC Professional Plus 2024** (Kanal `PerpetualVL2024`) mit **Word, Excel und PowerPoint** über Microsofts offizielles Office Deployment Tool (ODT). Dauerhaft aktiv wird die Installation nur mit gültigem Product Key oder KMS-Server deiner Organisation (Firma, Hochschule, Behörde).
 
 ## 1. Was ist LTSC?
@@ -135,7 +135,7 @@ Alte Dateien (unverändert liegen gelassen, nicht verwenden):
 | `setup.exe`, `officedeploymenttool_18827-20140.exe` | ODT 16.0.18827.20140 (Juni 2025) |
 | `Configuration.xml` | Office LTSC Professional Plus **2021**, Kanal `PerpetualVL2021`, Sprache `en-us`; Office LTSC 2021 hat seit Oktober 2026 keinen Support mehr |
 | `configuration-Office365-x64.xml` | Microsoft-365-Beispielkonfiguration |
-| `office.txt`, `office.pdf` | Notizen bzw. Recherche-Zusammenfassung |
+| `office-txt.md`, `office-pdf.md` | Notizen bzw. Recherche-Zusammenfassung (aus den früheren office.txt/office.pdf konvertiert) |
 
 ## 5. Voraussetzungen
 
@@ -332,4 +332,4 @@ Status und Restzeit lassen sich jederzeit prüfen mit `cscript //Nologo ospp.vbs
 - KMS-Ablauf (180 Tage, Verlängerung): <https://it.cornell.edu/software-licensing/timetable-kms-activation-and-reactivation>
 - Rearm/OSPPREARM: <https://learn.microsoft.com/en-us/office/volume-license-activation/rearm-an-office-installation-on-an-image-when-using-kms-to-activate>
 - Video „Fix Product Activation Failed in Microsoft Excel“ (Tech Decode, 01.10.2025): <https://www.youtube.com/watch?v=l555b4UfZio> – zeigt dreimaliges Ausführen von `OSPPREARM.EXE`; verschiebt nur die Ablaufmeldung, aktiviert Office nicht
-- `office.pdf` in diesem Ordner
+- `office-pdf.md` in diesem Ordner (aus der früheren office.pdf konvertiert)

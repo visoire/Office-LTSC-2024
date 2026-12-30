@@ -19,7 +19,7 @@ Authenticode-Signatur „Microsoft Corporation".
 
 Alle hier erstellten Dateien (`Install-OfficeLTSC2024.ps1`, `Install-Office.cmd`,
 `Configuration-Office2024.xml`, `README.md`, `AI.md`, `SOURCES.md`, `qwen.md`,
-`Tutorial.md`, `office.pdf`, `office.txt`) stehen unter der
+`Tutorial.md`, `office-pdf.md`, `office-txt.md`) stehen unter der
 [MIT License](https://opensource.org/licenses/MIT):
 
 Copyright (c) 2026

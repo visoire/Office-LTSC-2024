@@ -40,4 +40,6 @@ Get-FileHash .\MAS_AIO.cmd -Algorithm SHA256   # muss FDB7D70A… matchen
 
 | Datei | Herkunft |
 |---|---|
-| `Tutorial.md`, `qwen.md`, `office.pdf`, `office.txt` | Recherche- und Durchführungsnotizen aus dieser Umgebung (30.12.2026) |
+| `Tutorial.md`, `qwen.md` | Recherche- und Durchführungsnotizen aus dieser Umgebung (30.12.2026) |
+| `office-pdf.md` | Konvertierung der früheren `office.pdf` (YouTube-Video-Recherche + Lizenz-Frage); Gemini-Chat-Link bewusst weggelassen |
+| `office-txt.md` | Konvertierung der früheren `office.txt` (Altnotizen, veralteter Stand); Original entfernt |

@@ -211,7 +211,7 @@ und `setup.exe /configure` direkt laufen lassen.
 | `SOURCES.md` | Herkunft + SHA256 aller Fremdateien |
 | `Tutorial.md` | Office-Grundlagen (Versionen, ODT, Grace-Period) |
 | `qwen.md` | Durchführungs-Protokoll + Code-Prüfung |
-| `office.pdf`, `office.txt` | Ursprüngliche Notizen |
+| `office-pdf.md`, `office-txt.md` | Recherche-Notizen (aus office.pdf/office.txt konvertiert, Originale entfernt) |
 
 ## Lizenz
 
