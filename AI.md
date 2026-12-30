@@ -14,6 +14,7 @@ Alternativen (kein LibreOffice), keine Malware.
 
 | Skript | Zweck |
 |---|---|
+| `Install-Complete.cmd` | **Gesamt-Installer (1 UAC):** installieren + Ohook + Datenschutz + Updates aus |
 | `Install-Office.cmd` / `Install-OfficeLTSC2024.ps1` | Installation (auch `-ProductKey`, `-KmsHost`, `-Language`) |
 | `Activate-Ohook.cmd` | Dauerhaft aktivieren (MAS `/Ohook`, elevated) |
 | `Check-Status.cmd` | Status: Apps, Hook, Lizenz, Updates, Konto |
@@ -22,9 +23,10 @@ Alternativen (kein LibreOffice), keine Malware.
 | `Set-Language.cmd <code>` | Office-Sprache wechseln (z. B. `en-us`, `fr-fr`, `ja-jp`) |
 | `Add-App.cmd <apps>` | Apps nachrüsten (`outlook`, `onenote`, `access`, `teams`, `onedrive`, `all`) |
 
-Wenn der Nutzer nur „Office installieren" sagt: Schritte 1–3 unten ausführen
-und mit `Check-Status.cmd`-Logik verifizieren. Wenn „aktivieren": nur Schritt 2.
-Wenn „Updates aus": `Updates-Off.cmd`. Wenn „Sprache": `Set-Language.cmd`.
+Wenn der Nutzer „Office installieren" / „einrichten" sagt: `Install-Complete.cmd`
+ausführen (1 UAC, alle 4 Schritte), dann mit `Check-Status.cmd` verifizieren.
+Wenn nur „aktivieren": `Activate-Ohook.cmd`. Nur „Updates aus/an":
+`Updates-Off.cmd` / `Updates-On.cmd`. Nur „Sprache": `Set-Language.cmd <code>`.
 
 ## Voraussetzungen (kurz prüfen)
 

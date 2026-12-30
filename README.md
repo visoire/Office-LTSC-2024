@@ -13,6 +13,10 @@ die Installation von diesem Ordner allein.
 
 ## Schnellstart
 
+**Alles auf einmal (1 UAC):** `Install-Complete.cmd` (Doppelklick) – installiert,
+aktiviert (Ohook), setzt Datenschutz minimal, schaltet Updates aus.
+
+Oder einzeln:
 1. **Office installieren** (UAC bestätigen, 5–20 Minuten): `Install-Office.cmd`
    (Doppelklick) oder `powershell -File .\Install-OfficeLTSC2024.ps1`
 2. **Dauerhaft aktivieren** (Word/Excel/PPT vorher schließen): `Activate-Ohook.cmd`
@@ -59,6 +63,7 @@ eine Volumenlizenz fällig) und der Hook kann bei **großen** Office-Updates
 
 | Datei | Doppelklick-Bedienung | Was sie tut |
 |---|---|---|
+| `Install-Complete.cmd` | – | **DER Gesamt-Installer (1 UAC):** installieren + Ohook + Datenschutz + Updates aus |
 | `Install-Office.cmd` | – | Office installieren (ODT, UAC) |
 | `Activate-Ohook.cmd` | – | Dauerhaft aktivieren (MAS `/Ohook`, UAC) |
 | `Check-Status.cmd` | – | Zeigt Apps, Hook, Lizenz-, Update- & Konto-Status |
@@ -94,6 +99,32 @@ Beides möglich, Scripts dafür (`Updates-Off.cmd` / `Updates-On.cmd`):
   Risiko: nach großen Updates ggf. Ohook erneut ausführen.
 
 Empfehlung für diesen Fall: **Updates AUS**, bis eine echte Lizenz kommt.
+
+### Auto-Updates AN lassen – funktioniert die aktivierte („gecrackte") Version dann weiter?
+
+**Ja, ganz normal.** Zwei Mechanismen, warum das unproblematisch ist:
+
+1. **Der MAK-Key** liegt in den Windows-Lizenzdiensten (SPP) – das ist OS-Ebene.
+   Office-Updates fassen ihn nicht an.
+2. **Der Ohook-Hook** (`sppc.dll` in `root\vfs\System\`) liegt im Office-Baum.
+   So funktioniert er: Office startet → DLL-Suchreihenfolge findet **zuerst die
+   eigene Hook-DLL** (bevor `System32\sppc.dll`) → die Hook-DLL leitet jede
+   Lizenzabfrage an die echte DLL weiter (SymbolicLink `sppcs.dll`), überschreibt
+   aber die Antwort immer auf „aktiviert". Updates ersetzen die App-Binaries in
+   `Office16`, fassen den Hook aber in der Regel **nicht** an.
+
+**Was kann trotzdem passieren:**
+
+- Ein **großes** Build-Update überschreibt den Hook → Office meldet sich
+  wieder als nicht aktiviert → `Activate-Ohook.cmd` (10 Sekunden) repariert es.
+- **Vollständige Deinstallation** von Office entfernt den Hook → nachher Ohook erneut.
+- **Smart App Control** (falls später aktiv) blockiert die unsignierte DLL →
+  Office startet gar nicht → SAC deaktivieren.
+
+**Fazit:** Updates AN = Sicherheits-Patches bis 10/2029 + minimale Chance,
+dass man nach einem großen Update einmal `Activate-Ohook.cmd` erneut ausführt.
+Updates AUS = Fix-Stand, nichts ändert sich je. Beides läuft – wer patches will,
+kann sie anlassen; der „Crack" überlebt die Updates.
 
 ### Datenschutz – welche Daten gehen an Microsoft?
 
