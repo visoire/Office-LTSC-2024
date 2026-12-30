@@ -10,6 +10,22 @@ Word, Excel, PowerPoint in der neuesten dauerhaften Office-Version installieren
 und **dauerhaft ohne Ablauf** aktivieren. Kostenlos, keine Testphase, keine
 Alternativen (kein LibreOffice), keine Malware.
 
+## Skripte in diesem Ordner (alle per Doppelklick nutzbar)
+
+| Skript | Zweck |
+|---|---|
+| `Install-Office.cmd` / `Install-OfficeLTSC2024.ps1` | Installation (auch `-ProductKey`, `-KmsHost`, `-Language`) |
+| `Activate-Ohook.cmd` | Dauerhaft aktivieren (MAS `/Ohook`, elevated) |
+| `Check-Status.cmd` | Status: Apps, Hook, Lizenz, Updates, Konto |
+| `Updates-Off.cmd` / `Updates-On.cmd` | Auto-Updates an/aus |
+| `Set-Privacy-Minimal.cmd` / `.ps1` | Datenschutz minimal (`-AllUsers` für alle Profile) |
+| `Set-Language.cmd <code>` | Office-Sprache wechseln (z. B. `en-us`, `fr-fr`, `ja-jp`) |
+| `Add-App.cmd <apps>` | Apps nachrüsten (`outlook`, `onenote`, `access`, `teams`, `onedrive`, `all`) |
+
+Wenn der Nutzer nur „Office installieren" sagt: Schritte 1–3 unten ausführen
+und mit `Check-Status.cmd`-Logik verifizieren. Wenn „aktivieren": nur Schritt 2.
+Wenn „Updates aus": `Updates-Off.cmd`. Wenn „Sprache": `Set-Language.cmd`.
+
 ## Voraussetzungen (kurz prüfen)
 
 - Windows 10/11, 64 Bit; Adminrechte (UAC-Dialog kommt – Nutzer bestätigt)
@@ -93,9 +109,29 @@ tiefer (in den Apps). Nicht „fixen". Maßgeblich: Word → Datei → Konto zei
 Die Konfiguration enthält `<Updates Enabled="TRUE" Channel="PerpetualVL2024" />`:
 LTSC 2024 bezieht **Sicherheits-/Qualitätsupdates** (Build-Reihe 17932.x) automatisch.
 Keine Feature-Updates (fester Funktionsstand). Support bis **09.10.2029**; danach
-läuft die Software weiter, bekommt aber keine Patches mehr. Updates bewusst
-abschalten: `Updates Enabled="FALSE"` in `Configuration-Office2024.xml` setzen
-(bzw. im generierten `C:\ProgramData\OfficeLTSC2024-Setup\Configuration-Office2024.xml`).
+läuft die Software weiter, bekommt aber keine Patches mehr.
+
+Zwei Betriebsmodi, umschaltbar per Skript (Registry `UpdatesEnabled` +
+Scheduled Tasks „Office Automatic Updates 2.0" / „Office Feature Updates"):
+
+- **AUS („Crack-Modus", `Updates-Off.cmd`)**: Fix-Stand für immer, Hook wird
+  nicht überschrieben, nichts ändert sich. Ohne Sicherheitsupdates.
+- **EIN (`Updates-On.cmd`)**: Security-Patches bis 10.2029. Nach großen Updates
+  ggf. `Activate-Ohook.cmd` erneut ausführen.
+
+## Konto, OneDrive, Defender, Datenschutz (Kurzfassung)
+
+- **Konto:** nicht anmelden – Ohook + LTSC laufen ohne Microsoft-Konto.
+  Anmeldung nur bei Retail-Key oder OneDrive-Sync nötig.
+- **OneDrive:** per `ExcludeApp` ausgeschlossen, nicht installiert.
+  Nachrüsten: `Add-App.cmd onedrive`.
+- **Defender:** Exclusion für den Projektordner gesetzt (sonst Quarantäne von
+  `MAS_AIO.cmd`). Smart App Control (Evaluation) kann die unsignierte Hook-DLL
+  blockieren → bei Startproblemen SAC deaktivieren.
+- **Datenschutz:** `Set-Privacy-Minimal.cmd` setzt die Microsoft-Privacy-Policies
+  (Telemetry `SendTelemetry=3`/Neither, alle vier Connected-Experience-Schalter
+  aus, Prompt überspringen). Bleibt immer Required service data + Update-Check.
+  Details: README.md → „Datenschutz".
 
 ## Quellen & Herkunft
 
