@@ -1,0 +1,13 @@
+ONLY VERSION 2019/2021 NOT 2024!
+
+Office Customization Tool - https://config.office.com/deploymentsettings
+
+Office Deployment Tool - https://www.microsoft.com/en-us/download/details.aspx?id=49117
+
+
+Folder Name: office
+
+
+CMD AS ADMIN:
+cd C:\office
+setup /configure configuration.xml
