@@ -1,19 +1,23 @@
 <#
 .SYNOPSIS
-    Office-Sprache wechseln (z. B. auf Englisch) oder weitere Sprachen
-    nachrusten - ohne Neuinstallation.
+    Office-Sprache wechseln (z. B. auf Englisch) - ohne Neuinstallation.
 
 .DESCRIPTION
-    Schreibt eine neue ODT-Konfiguration mit der uebergebenen Sprache und
-    fuehrt setup.exe /configure aus (ODT wechselt die Sprache in-place;
-    kein erneuter Voll-Download noetig).
+    Liest den aktuellen App-Stand und die Update-Einstellung aus der
+    Registry, schreibt eine neue ODT-Konfiguration mit der gewuenschten
+    Sprache und fuehrt setup.exe /configure aus (ODT wechselt die Sprache
+    in-place; kein erneuter Voll-Download noetig).
 
     ODT-Sprachkuerzel (Auswahl): de-de, en-us, en-gb, fr-fr, es-es, it-it,
     nl-nl, pt-br, pt-pt, ru-ru, ja-jp, ko-kr, zh-cn, zh-tw, ar-sa, cs-cz,
     da-dk, fi-fi, el-gr, hu-hu, nb-no, pl-pl, sv-se, tr-tr, ca-es.
-    Mehrere Sprachen: mehrfach aufrufen ODER <Language>-Zeilen in der
-    Configuration-Office2024.xml ergaenzen und setup.exe /configure direkt
-    laufen lassen (siehe README).
+    Mehrere Sprachen gleichzeitig: mehrere <Language ID="..."/>-Zeilen in
+    der Configuration-Office2024.xml ergaenzen und setup.exe /configure
+    direkt laufen lassen (siehe README).
+
+    Hinweis: Die aktive UI-Sprache steht nach dem Wechsel in der Regel fest.
+    Weicht sie ab, kann Word/Excel/PowerPoint die Sprache in den Optionen
+    nachsteuern (Datei > Optionen > Sprache).
 
 .PARAMETER Language
     Gewuenschte ODT-Sprache, z. B. en-us.
@@ -34,6 +38,11 @@ param(
 $ErrorActionPreference = 'Stop'
 $scriptDir = $PSScriptRoot
 
+# Sprach-Format pruefen (z. B. de-de, en-us, zh-cn)
+if ($Language -notmatch '^[a-z]{2,3}(-[a-z0-9]{2,4})+$') {
+    Write-Error "Ungueltiges Sprachkuerzel '$Language'. Erwartet z. B. de-de, en-us, fr-fr, ja-jp."
+}
+
 # Known ODT language IDs (Fuehrung ohne Gewaehr - ODT akzeptiert auch andere)
 $known = @('de-de','en-us','en-gb','fr-fr','es-es','it-it','nl-nl','pt-br','pt-pt',
            'ru-ru','ja-jp','ko-kr','zh-cn','zh-tw','ar-sa','cs-cz','da-dk','fi-fi',
@@ -42,21 +51,33 @@ if ($known -notcontains $Language) {
     Write-Warning "'$Language' steht nicht auf der bekannten Liste - wird trotzdem versucht."
 }
 
-# Elevation (Wechsel braucht Admin)
+# --- Elevation (Wechsel braucht Admin) ---
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $isAdmin = (New-Object Security.Principal.WindowsPrincipal($identity)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $isAdmin) {
     Write-Host 'Administratorrechte noetig - oeffne UAC...'
-    $argList = @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"' + $PSCommandPath + '"'),'-Language',$Language)
+    $argList = @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"'+$PSCommandPath+'"'), '-Language', ('"'+$Language+'"'))
     if ($Force) { $argList += '-Force' }
-    Start-Process powershell -Verb RunAs -ArgumentList ($argList -join ' ') -Wait
-    exit $LASTEXITCODE
+    $p = Start-Process powershell -Verb RunAs -ArgumentList ($argList -join ' ') -Wait -PassThru
+    exit $p.ExitCode
 }
 
+# --- aktuellen Stand lesen (Apps + Updates erhalten) ---
+$c2r = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Office\ClickToRun\Configuration' -ErrorAction SilentlyContinue
+if ($c2r -and $c2r.ProductReleaseIds -and $c2r.ProductReleaseIds -notmatch 'ProPlus2024Volume' -and -not $Force) {
+    Write-Warning "Andere Office-Installation gefunden: $($c2r.ProductReleaseIds). Mit -Force erzwingen."
+    exit 1
+}
+$excludeApps = @('Access','Groove','Lync','OneDrive','OneNote','Outlook','OutlookForWindows','Teams')
+if ($c2r -and $c2r.'ProPlus2024Volume.ExcludedApps') {
+    $excludeApps = @($c2r.'ProPlus2024Volume.ExcludedApps' -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+}
+$updEnabled = 'TRUE'
+if ($c2r -and ($c2r.UpdatesEnabled -eq 'False' -or $c2r.UpdatesEnabled -eq '0x0' -or $c2r.UpdatesEnabled -eq 0)) { $updEnabled = 'FALSE' }
+
+# --- ODT setup.exe holen (lokal first) ---
 $workRoot = Join-Path $env:ProgramData 'OfficeLTSC2024-Setup'
 if (-not (Test-Path $workRoot)) { New-Item -ItemType Directory -Path $workRoot -Force | Out-Null }
-
-# ODT setup.exe holen (lokal first)
 $setupExe = Join-Path $workRoot 'odt\setup.exe'
 if (-not (Test-Path $setupExe)) {
     $odtExe = Get-ChildItem -LiteralPath $scriptDir -Filter 'officedeploymenttool_*.exe' -File |
@@ -68,7 +89,8 @@ if (-not (Test-Path $setupExe)) {
     if ($p.ExitCode -ne 0) { throw "ODT-Extraktion fehlgeschlagen ($($p.ExitCode))." }
 }
 
-# Konfiguration schreiben (Apps bleiben wie installiert: nur Word/Excel/PowerPoint)
+# --- Konfiguration schreiben (Apps + Updates erhalten, nur Spracheaenderung) ---
+$excludeXml = ($excludeApps | ForEach-Object { "`n      <ExcludeApp ID=""$_"" />" }) -join ''
 $configPath = Join-Path $workRoot 'Configuration-Office2024.xml'
 $xml = @"
 <?xml version="1.0" encoding="UTF-8"?>
@@ -76,34 +98,19 @@ $xml = @"
 <Configuration ID="$([guid]::NewGuid())">
   <Add OfficeClientEdition="64" Channel="PerpetualVL2024">
     <Product ID="ProPlus2024Volume">
-      <Language ID="$Language" />
-      <ExcludeApp ID="Access" />
-      <ExcludeApp ID="Groove" />
-      <ExcludeApp ID="Lync" />
-      <ExcludeApp ID="OneDrive" />
-      <ExcludeApp ID="OneNote" />
-      <ExcludeApp ID="Outlook" />
-      <ExcludeApp ID="OutlookForWindows" />
-      <ExcludeApp ID="Teams" />
+      <Language ID="$Language" />$excludeXml
     </Product>
   </Add>
   <Property Name="FORCEAPPSHUTDOWN" Value="TRUE" />
-  <Updates Enabled="TRUE" Channel="PerpetualVL2024" />
+  <Updates Enabled="$updEnabled" Channel="PerpetualVL2024" />
   <Display Level="Full" AcceptEULA="TRUE" />
 </Configuration>
 "@
 [System.IO.File]::WriteAllText($configPath, $xml, (New-Object System.Text.UTF8Encoding($false)))
-Write-Host "Konfiguration: Sprache = $Language"
-
-# Bestehende Installation?
-$c2r = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Office\ClickToRun\Configuration' -ErrorAction SilentlyContinue
-if ($c2r -and $c2r.ProductReleaseIds -and $c2r.ProductReleaseIds -notmatch 'ProPlus2024Volume' -and -not $Force) {
-    Write-Warning "Andere Office-Installation gefunden: $($c2r.ProductReleaseIds). Mit -Force erzwingen."
-    exit 1
-}
+Write-Host "Konfiguration: Sprache = $Language (Apps/Updates bleiben wie)"
 
 Write-Host 'Starte ODT-Reconfigure (kann 1-5 Minuten dauern)...'
 $install = Start-Process -FilePath $setupExe -ArgumentList ('/configure "' + $configPath + '"') -Wait -PassThru
 Write-Host "ODT Exit-Code: $($install.ExitCode)"
 if (@(0, 3010, 1641) -notcontains $install.ExitCode) { throw "Reconfigure fehlgeschlagen ($($install.ExitCode)). Log: $env:TEMP\OfficeSetup*.log" }
-Write-Host 'Fertig. Office-Oberflaeche ist jetzt: ' $Language -ForegroundColor Green
+Write-Host "Fertig. Office-Oberflaeche sollte jetzt sein: $Language" -ForegroundColor Green

@@ -35,14 +35,23 @@ if exist "%OFFICE%\Office16\OSPP.VBS" (
 
 echo.
 echo === Auto-Updates ===
-reg query "HKLM\SOFTWARE\Microsoft\Office\ClickToRun\Configuration" /v UpdatesEnabled >nul 2>&1
-for /f "tokens=3" %%V in ('reg query "HKLM\SOFTWARE\Microsoft\Office\ClickToRun\Configuration" /v UpdatesEnabled 2^>nul ^| findstr UpdatesEnabled') do (
-  if "%%V"=="0x1" (echo   Updates: EIN   ^(Security-/Qualitaetsupdates bis 10.2029^)) else (echo   Updates: AUS   ^(Fix-Stand, "Crack-Modus"^))
-)
+set "UPD="
+for /f "tokens=3" %%V in ('reg query "HKLM\SOFTWARE\Microsoft\Office\ClickToRun\Configuration" /v UpdatesEnabled 2^>nul ^| findstr /i "UpdatesEnabled"') do set "UPD=%%V"
+if /i "%UPD%"=="True" goto :upd_on
+if "%UPD%"=="0x1" goto :upd_on
+if defined UPD goto :upd_off
+echo   Updates: unbekannt ^(Registry-Wert fehlt^)
+goto :upd_end
+:upd_on
+echo   Updates: EIN   ^(Security-/Qualitaetsupdates bis 10.2029^)
+goto :upd_end
+:upd_off
+echo   Updates: AUS   ^(Fix-Stand, "Crack-Modus"^)
+:upd_end
 
 echo.
 echo === Konto ===
-reg query "HKCU\Software\Microsoft\Office\16.0\Common\Identity" /v SignedOutOneAuthMigrationComplete >nul 2>&1
-if %errorlevel%==0 (echo   Abgemeldet - fuer Ohook/Lizenz kein Konto noetig.) else (echo   Konto-Status unbekannt - pruefen in Word: Datei ^> Konto)
+reg query "HKCU\Software\Microsoft\Office\16.0\Common\Identity\Identities" >nul 2>&1
+if errorlevel 1 (echo   Abgemeldet - fuer Ohook/Lizenz kein Konto noetig.) else (echo   Mindestens ein Konto angemeldet - Details in Word: Datei ^> Konto)
 pause
 endlocal

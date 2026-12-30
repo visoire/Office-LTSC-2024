@@ -13,11 +13,15 @@ if not exist "%MAS%" (
   exit /b 1
 )
 net session >nul 2>&1
-if %errorlevel%==0 (
-  call "%MAS%" /Ohook
-  pause
-  exit /b %errorlevel%
-)
+if not errorlevel 1 goto :elevated
 REM Nicht elevated: dieses Skript selbst als Administrator neu starten
-powershell -NoProfile -Command "Start-Process -FilePath '%~f0' -Verb RunAs"
+set "SELF=%~f0"
+powershell -NoProfile -Command "Start-Process -FilePath $env:SELF -Verb RunAs"
 endlocal
+exit /b
+:elevated
+call "%MAS%" /Ohook
+set "RC=%errorlevel%"
+pause
+endlocal
+exit /b %RC%

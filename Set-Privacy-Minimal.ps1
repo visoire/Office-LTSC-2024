@@ -8,9 +8,10 @@
     fuer den aktuellen Benutzer:
 
       HKCU:\Software\Policies\Microsoft\Office\16.0\Common\Privacy
-        disconnectedstate            = 1   (keine verbundenen Erfahrungen)
-        usercontentdisabled          = 1   (kein Inhalts-Upload/Analyse)
-        downloadcontentdisabled      = 1   (kein Online-Content-Download)
+        (laut office16.admx gilt 1=Enabled, 2=Disabled - hier alle auf 2 = AUS)
+        disconnectedstate            = 2   (keine verbundenen Erfahrungen)
+        usercontentdisabled          = 2   (kein Inhalts-Upload/Analyse)
+        downloadcontentdisabled      = 2   (kein Online-Content-Download)
         controllerconnectedservicesenabled = 2 (optionale Dienste aus)
       HKCU:\Software\Policies\Microsoft\Office\Common\ClientTelemetry
         sendtelemetry                = 3   (Neither: keine Diagnosedaten)
@@ -40,10 +41,10 @@ $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $isAdmin = (New-Object Security.Principal.WindowsPrincipal($identity)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $isAdmin) {
     Write-Host 'Administratorrechte noetig - oeffne UAC...'
-    $argList = @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"' + $PSCommandPath + '"'))
+    $argList = @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"'+$PSCommandPath+'"'))
     if ($AllUsers) { $argList += '-AllUsers' }
-    Start-Process powershell -Verb RunAs -ArgumentList ($argList -join ' ') -Wait
-    exit $LASTEXITCODE
+    $p = Start-Process powershell -Verb RunAs -ArgumentList ($argList -join ' ') -Wait -PassThru
+    exit $p.ExitCode
 }
 
 function Set-PrivacyForHive {
@@ -54,9 +55,9 @@ function Set-PrivacyForHive {
     if (-not (Test-Path $p1)) { New-Item -Path $p1 -Force | Out-Null }
     if (-not (Test-Path $p2)) { New-Item -Path $p2 -Force | Out-Null }
     if (-not (Test-Path $p3)) { New-Item -Path $p3 -Force | Out-Null }
-    Set-ItemProperty -Path $p1 -Name 'disconnectedstate' -Value 1 -Type DWord
-    Set-ItemProperty -Path $p1 -Name 'usercontentdisabled' -Value 1 -Type DWord
-    Set-ItemProperty -Path $p1 -Name 'downloadcontentdisabled' -Value 1 -Type DWord
+    Set-ItemProperty -Path $p1 -Name 'disconnectedstate' -Value 2 -Type DWord
+    Set-ItemProperty -Path $p1 -Name 'usercontentdisabled' -Value 2 -Type DWord
+    Set-ItemProperty -Path $p1 -Name 'downloadcontentdisabled' -Value 2 -Type DWord
     Set-ItemProperty -Path $p1 -Name 'controllerconnectedservicesenabled' -Value 2 -Type DWord
     Set-ItemProperty -Path $p2 -Name 'sendtelemetry' -Value 3 -Type DWord
     Set-ItemProperty -Path $p3 -Name 'OptinPromptShown' -Value 1 -Type DWord
@@ -70,15 +71,29 @@ if ($AllUsers) {
     $count = 0
     Get-ChildItem $ProfileList | ForEach-Object {
         $sid = $_.PSChildName
+        if ($sid -notmatch '^S-1-5-21-') { return }   # System-SIDs ueberspringen
         $img = (Get-ItemProperty $_.PSPath).ProfileImagePath
         if (-not $img) { return }
+        $loadedPath = "Registry::HKEY_USERS\$sid"
+        if (Test-Path $loadedPath) {
+            # Hive ist bereits geladen (angemeldeter Benutzer): direkt schreiben
+            Set-PrivacyForHive -HiveRoot $loadedPath
+            $count++
+            return
+        }
         $ntdat = Join-Path $img 'NTUSER.DAT'
         if (-not (Test-Path $ntdat)) { return }
-        $mount = "HKU:\MAS_$sid"
-        reg load $mount $ntdat *> $null
+        $regMount = "HKU\MAS_$sid"          # reg.exe Syntax: ohne Doppelpunkt
+        reg load $regMount $ntdat *> $null
         if ($LASTEXITCODE -eq 0) {
-            try { Set-PrivacyForHive -HiveRoot "HKU:\MAS_$sid"; $count++ }
-            finally { reg unload $mount *> $null }
+            try {
+                Set-PrivacyForHive -HiveRoot "Registry::HKEY_USERS\MAS_$sid"
+                $count++
+            }
+            finally {
+                [GC]::Collect(); [GC]::WaitForPendingFinalizers()   # .NET-Handles freigeben
+                reg unload $regMount *> $null
+            }
         }
     }
     Write-Host "Privacy minimal gesetzt fuer $count weitere(s) Profil(e)." -ForegroundColor Green

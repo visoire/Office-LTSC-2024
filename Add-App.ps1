@@ -1,72 +1,97 @@
 <#
 .SYNOPSIS
-    Weitere Office-Apps nachrusten (z. B. Outlook, OneNote, Access, Teams,
-    OneDrive) - ohne Neuinstallation. Standardmaessig sind nur
-    Word, Excel und PowerPoint installiert.
+    Office-Apps nachrusten (additiv!) - z. B. Outlook, OneNote, Access,
+    Teams oder OneDrive. Standardmaessig sind nur Word, Excel und
+    PowerPoint installiert.
 
 .DESCRIPTION
-    Entfernt die gewuenschten Apps aus der ExcludeApp-Liste, schreibt die
-    ODT-Konfiguration neu und fuehrt setup.exe /configure aus (ODT installiert
-    die Apps in-place; kein Voll-Download).
+    Liest die aktuell ausgeschlossenen Apps aus der Registry, entfernt nur
+    die gewuenschten daraus und fuehrt setup.exe /configure aus (ODT
+    installiert die Apps in-place; kein Voll-Download). Sprache und
+    Update-Einstellung bleiben erhalten (werden aus der Registry uebernommen).
+
+    Ein zweiter Aufruf entfernt nichts mehr: z. B. "Add-App.ps1 outlook"
+    und danach "Add-App.ps1 onenote" laesst beide drin.
 
 .PARAMETER Apps
-    Eine oder mehrere Apps, z. B.: outlook, onenote, access, teams, onedrive,
-    groove, lync, outlookforwindows. 'all' = alle Apps der Professional-Plus-
-    Edition (ohne Skype for Business).
+    Kommagetrennte oder leergetrennte Liste, z. B. "outlook",
+    "outlook, onenote" oder "all" (= alles ausser Skype for Business).
+    Bekannte Apps: access, groove, lync, onedrive, onenote, outlook,
+    outlookforwindows, teams.
 
 .PARAMETER Force
-    Auch ausfuehren, wenn ProPlus2024Volume nicht installiert ist.
+    Auch ausfuehren, wenn kein Passende Office-Installation gefunden wird.
 
 .EXAMPLE
     .\Add-App.ps1 outlook
-    .\Add-App.ps1 outlook, onenote
+    .\Add-App.ps1 "outlook, onenote"
     .\Add-App.ps1 all
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][string[]]$Apps,
+    [Parameter(Mandatory)][string]$Apps,
     [switch]$Force
 )
 
 $ErrorActionPreference = 'Stop'
 $scriptDir = $PSScriptRoot
 
-# Alle moeglichen Apps der ProPlus2024Volume-Edition (ODT-App-IDs)
-$allApps = @('access','excel','groove','lync','onedrive','onenote','outlook',
-             'outlookforwindows','powerpoint','teams','word')
-
-$selected = @($Apps | ForEach-Object { $_.Trim().ToLowerInvariant() })
-if ($selected -contains 'all') { $exclude = @() }
-else {
-    foreach ($a in $selected) {
-        if ($allApps -notcontains $a) { Write-Warning "Unbekannte App '$a' (bekannt: $($allApps -join ', ')) - wird ignoriert." }
-    }
-    $exclude = @($allApps | Where-Object { $selected -notcontains $_ })
-}
-if ($exclude -contains 'word' -or $exclude -contains 'excel' -or $exclude -contains 'powerpoint') {
-    Write-Warning 'Word/Excel/PowerPoint waeren dabei - bleiben trotzdem drin (Basis des Pakets).'
-    $exclude = @($exclude | Where-Object { $_ -notin @('word','excel','powerpoint') })
+# ODT-App-IDs in PascalCase (so, wie ODT sie erwartet)
+$appMap = [ordered]@{
+    access           = 'Access'
+    groove           = 'Groove'
+    lync             = 'Lync'
+    onedrive         = 'OneDrive'
+    onenote          = 'OneNote'
+    outlook          = 'Outlook'
+    outlookforwindows = 'OutlookForWindows'
+    teams            = 'Teams'
 }
 
-# Elevation
+# --- Elevation (Reconfigure braucht Admin) ---
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $isAdmin = (New-Object Security.Principal.WindowsPrincipal($identity)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $isAdmin) {
     Write-Host 'Administratorrechte noetig - oeffne UAC...'
-    $argList = @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"' + $PSCommandPath + '"'))
-    foreach ($a in $Apps) { $argList += @('-Apps', $a) }
+    $argList = @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"'+$PSCommandPath+'"'), '-Apps', ('"'+$Apps+'"'))
     if ($Force) { $argList += '-Force' }
-    Start-Process powershell -Verb RunAs -ArgumentList ($argList -join ' ') -Wait
-    exit $LASTEXITCODE
+    $p = Start-Process powershell -Verb RunAs -ArgumentList ($argList -join ' ') -Wait -PassThru
+    exit $p.ExitCode
 }
 
+# ---aktuellen Stand aus der Registry lesen---
 $c2r = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Office\ClickToRun\Configuration' -ErrorAction SilentlyContinue
-if ($c2r -and $c2r.ProductReleaseIds -and $c2r.ProductReleaseIds -notmatch 'ProPlus2024Volume' -and -not $Force) {
+if (-not $c2r -or -not $c2r.ProductReleaseIds) {
+    if (-not $Force) { Write-Error 'Keine Office-Installation gefunden. Zuerst Install-Office.cmd ausfuehren (oder -Force).'; exit 1 }
+}
+elseif ($c2r.ProductReleaseIds -notmatch 'ProPlus2024Volume' -and -not $Force) {
     Write-Warning "Andere Office-Installation gefunden: $($c2r.ProductReleaseIds). Mit -Force erzwingen."
     exit 1
 }
 
-# ODT setup.exe holen (lokal first)
+$curExclude = @()
+if ($c2r -and $c2r.'ProPlus2024Volume.ExcludedApps') {
+    $curExclude = @($c2r.'ProPlus2024Volume.ExcludedApps' -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+}
+$lang = if ($c2r -and $c2r.ClientCulture) { $c2r.ClientCulture } else { 'de-de' }
+$updEnabled = 'TRUE'
+if ($c2r -and ($c2r.UpdatesEnabled -eq 'False' -or $c2r.UpdatesEnabled -eq '0x0' -or $c2r.UpdatesEnabled -eq 0)) { $updEnabled = 'FALSE' }
+
+# --- Auswahl normalisieren ---
+$sel = @($Apps -split '[,\s]+' | Where-Object { $_.Trim() } | ForEach-Object { $_.Trim().ToLowerInvariant() })
+if ($sel -contains 'all') {
+    # 'all' = alle Apps der Professional-Plus-Edition, ausser Skype for Business
+    $newExclude = @('Lync')
+}
+else {
+    foreach ($a in $sel) {
+        if (-not $appMap.Contains($a)) { Write-Warning "Unbekannte App '$a' (bekannt: $($appMap.Keys -join ', ')) - wird ignoriert." }
+    }
+    # Additiv: nur noch das ausschliessen, was NICHT gewuenscht ist
+    $newExclude = @($curExclude | Where-Object { $sel -notcontains $_.ToLowerInvariant() })
+}
+
+# --- ODT setup.exe holen (lokal first) ---
 $workRoot = Join-Path $env:ProgramData 'OfficeLTSC2024-Setup'
 if (-not (Test-Path $workRoot)) { New-Item -ItemType Directory -Path $workRoot -Force | Out-Null }
 $setupExe = Join-Path $workRoot 'odt\setup.exe'
@@ -80,8 +105,8 @@ if (-not (Test-Path $setupExe)) {
     if ($p.ExitCode -ne 0) { throw "ODT-Extraktion fehlgeschlagen ($($p.ExitCode))." }
 }
 
-# Konfiguration schreiben
-$excludeXml = ($exclude | ForEach-Object { "`n      <ExcludeApp ID=""$_"" />" }) -join ''
+# --- Konfiguration schreiben (Sprache + Updates erhalten) ---
+$excludeXml = ($newExclude | ForEach-Object { "`n      <ExcludeApp ID=""$_"" />" }) -join ''
 $configPath = Join-Path $workRoot 'Configuration-Office2024.xml'
 $xml = @"
 <?xml version="1.0" encoding="UTF-8"?>
@@ -89,16 +114,16 @@ $xml = @"
 <Configuration ID="$([guid]::NewGuid())">
   <Add OfficeClientEdition="64" Channel="PerpetualVL2024">
     <Product ID="ProPlus2024Volume">
-      <Language ID="de-de" />$excludeXml
+      <Language ID="$lang" />$excludeXml
     </Product>
   </Add>
   <Property Name="FORCEAPPSHUTDOWN" Value="TRUE" />
-  <Updates Enabled="TRUE" Channel="PerpetualVL2024" />
+  <Updates Enabled="$updEnabled" Channel="PerpetualVL2024" />
   <Display Level="Full" AcceptEULA="TRUE" />
 </Configuration>
 "@
 [System.IO.File]::WriteAllText($configPath, $xml, (New-Object System.Text.UTF8Encoding($false)))
-Write-Host "Konfiguration: Apps neu gemischt (ausgeschlossen: $($exclude -join ', '))"
+Write-Host "Konfiguration: ausgeschlossen bleiben $($newExclude.Count) App(s): $($newExclude -join ', ')"
 
 Write-Host 'Starte ODT-Reconfigure (kann 1-5 Minuten dauern)...'
 $install = Start-Process -FilePath $setupExe -ArgumentList ('/configure "' + $configPath + '"') -Wait -PassThru
